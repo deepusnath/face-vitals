@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#f5f2ec" />
+  <meta name="description" content="Check your heart rate, breathing, heart rate variability and stress with a 40-second face scan. Runs entirely in your browser." />
+  <title>Face Vitals</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2317201c'/%3E%3Cpath d='M5 17h5l2-5 4 10 3-7 2 2h6' fill='none' stroke='%23ff7a59' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="modulepreload" href="vendor/mediapipe/vision_bundle.mjs" />
+</head>
+<body>
+  <!-- ============ HOME ============ -->
+  <main id="home" class="screen">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Face Vitals</div>
+      <button class="ghost small" data-go="history">History</button>
+    </header>
+
+    <section class="hero">
+      <p class="eyebrow">40-second camera check</p>
+      <h1>Your vitals, read<br /><em>from your face.</em></h1>
+      <p class="lede">Each heartbeat changes your skin colour very slightly. The camera picks that up and turns it into heart rate, breathing, heart rate variability and a stress index.</p>
+      <button id="startBtn" class="primary big">
+        <span class="pulse-dot" aria-hidden="true"></span>
+        <span id="startLabel">Start face scan</span>
+      </button>
+      <p class="privacy">Video is processed on this device and never uploaded.</p>
+    </section>
+
+    <section id="lastScan" class="last" hidden></section>
+
+    <section class="tips">
+      <h2>For a good reading</h2>
+      <ol>
+        <li><strong>Face a light source.</strong> Window light or a lamp in front of you, not behind.</li>
+        <li><strong>Sit still, phone propped up.</strong> Rest your elbows or lean the phone on something.</li>
+        <li><strong>Relax and breathe normally.</strong> Don't talk during the scan.</li>
+        <li><strong>Clear your forehead.</strong> Move hair away; glasses are fine.</li>
+      </ol>
+    </section>
+
+    <section class="measures">
+      <h2>What it measures</h2>
+      <div class="measure-grid">
+        <div><span class="m-ico heart"></span>Heart rate</div>
+        <div><span class="m-ico lungs"></span>Breathing rate</div>
+        <div><span class="m-ico wave"></span>Heart rate variability</div>
+        <div><span class="m-ico gauge"></span>Stress index</div>
+      </div>
+    </section>
+
+    <footer class="foot">
+      Wellness estimate only, not a medical device. <a href="https://github.com/deepusnath/face-vitals" target="_blank" rel="noopener">How it works</a>
+    </footer>
+  </main>
+
+  <!-- ============ SCAN ============ -->
+  <main id="scan" class="screen scan" hidden>
+    <video id="video" playsinline muted autoplay></video>
+    <canvas id="overlay"></canvas>
+    <svg class="guide" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <mask id="hole">
+          <rect width="100" height="100" fill="white" />
+          <ellipse id="holeEllipse" cx="50" cy="45" rx="30" ry="25" fill="black" />
+        </mask>
+      </defs>
+      <rect width="100" height="100" fill="rgba(12,16,14,0.62)" mask="url(#hole)" />
+    </svg>
+    <svg id="ring" class="ring" aria-hidden="true">
+      <path id="ringTrack" class="ring-track" pathLength="100" />
+      <path id="ringFill" class="ring-fill" pathLength="100" stroke-dasharray="0 100" />
+    </svg>
+
+    <div class="scan-top">
+      <button id="cancelBtn" class="round" aria-label="Cancel scan">
+        <svg viewBox="0 0 24 24" width="22" height="22"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+      </button>
+      <div id="status" class="status" role="status" aria-live="polite">Starting camera…</div>
+    </div>
+
+    <div class="scan-bottom">
+      <div class="live">
+        <div class="live-bpm"><span id="liveBpm">--</span><small>bpm</small></div>
+        <canvas id="liveWave" class="live-wave"></canvas>
+      </div>
+      <div class="timer"><span id="timer">40</span>s left</div>
+      <div class="checks">
+        <span id="chkFace" class="chk">Face</span>
+        <span id="chkLight" class="chk">Light</span>
+        <span id="chkStill" class="chk">Still</span>
+      </div>
+    </div>
+  </main>
+
+  <!-- ============ REPORT ============ -->
+  <main id="report" class="screen report" hidden>
+    <header class="topbar">
+      <button class="round light" data-go="home" aria-label="Back">
+        <svg viewBox="0 0 24 24" width="22" height="22"><path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <div class="brand small-brand">Scan report</div>
+      <button id="shareBtn" class="round light" aria-label="Share">
+        <svg viewBox="0 0 24 24" width="21" height="21"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </header>
+    <div id="reportBody"></div>
+  </main>
+
+  <!-- ============ HISTORY ============ -->
+  <main id="history" class="screen" hidden>
+    <header class="topbar">
+      <button class="round light" data-go="home" aria-label="Back">
+        <svg viewBox="0 0 24 24" width="22" height="22"><path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <div class="brand small-brand">History</div>
+      <span style="width:44px"></span>
+    </header>
+    <div id="historyBody"></div>
+  </main>
+
+  <div id="toast" class="toast" role="alert" hidden></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
