@@ -33,6 +33,7 @@
     </section>
 
     <section id="lastScan" class="last" hidden></section>
+    <button id="profileCard" class="profile-card" data-go="profile"></button>
 
     <section class="tips">
       <h2>For a good reading</h2>
@@ -51,6 +52,8 @@
         <div><span class="m-ico lungs"></span>Breathing rate</div>
         <div><span class="m-ico wave"></span>Heart rate variability</div>
         <div><span class="m-ico gauge"></span>Stress index</div>
+        <div><span class="m-ico run"></span>VO₂ max <small>estimate</small></div>
+        <div><span class="m-ico body"></span>Body fat <small>estimate</small></div>
       </div>
     </section>
 
@@ -122,6 +125,31 @@
       <span style="width:44px"></span>
     </header>
     <div id="historyBody"></div>
+  </main>
+
+  <!-- ============ PROFILE ============ -->
+  <main id="profile" class="screen" hidden>
+    <header class="topbar">
+      <button class="round light" id="profileBack" aria-label="Back">
+        <svg viewBox="0 0 24 24" width="22" height="22"><path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <div class="brand small-brand">Your details</div>
+      <span style="width:44px"></span>
+    </header>
+    <p class="lede" style="margin:8px 0 20px">Used to estimate VO₂ max and body fat, and to set ranges for your age and sex. Kept on this device only.</p>
+    <form id="profileForm" class="pform" novalidate>
+      <fieldset class="seg">
+        <legend>Sex</legend>
+        <label><input type="radio" name="sex" value="male" required /><span>Male</span></label>
+        <label><input type="radio" name="sex" value="female" /><span>Female</span></label>
+      </fieldset>
+      <label class="field"><span>Age</span><input name="age" type="number" inputmode="numeric" min="18" max="100" placeholder="e.g. 44" required /><em>years</em></label>
+      <label class="field"><span>Height</span><input name="heightCm" type="number" inputmode="decimal" min="120" max="230" step="0.5" placeholder="e.g. 172" required /><em>cm</em></label>
+      <label class="field"><span>Weight</span><input name="weightKg" type="number" inputmode="decimal" min="30" max="250" step="0.1" placeholder="e.g. 74" required /><em>kg</em></label>
+      <p id="profileErr" class="perr" hidden></p>
+      <button class="primary big" type="submit">Save details</button>
+      <button class="ghost" type="button" id="profileClear" style="width:100%;margin-top:10px">Clear details</button>
+    </form>
   </main>
 
   <div id="toast" class="toast" role="alert" hidden></div>

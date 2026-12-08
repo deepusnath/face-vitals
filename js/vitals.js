@@ -161,27 +161,99 @@ export const VITALS = [
     ],
     about: 'Baevsky stress index (square-root scale, as used by Kubios HRV). It rises when your heartbeat becomes very regular, a sign the "fight or flight" system is in charge. 7 to 12 is typical at rest.',
   },
+  {
+    key: 'vo2max', label: 'VO₂ max (estimate)', unit: 'ml/kg/min', group: 'Fitness', digits: 1, needsProfile: true,
+    scale: (p) => [Math.max(10, vo2Cuts(p)[0] - 14), vo2Cuts(p)[2] + 12],
+    bands: (p) => {
+      const [low, fair, good] = vo2Cuts(p);
+      return [
+        { to: low, label: 'Low', tone: 'bad' },
+        { to: fair, label: 'Fair', tone: 'warn' },
+        { to: good, label: 'Good', tone: 'good' },
+        { to: Infinity, label: 'Excellent', tone: 'good' },
+      ];
+    },
+    about: 'Cardio fitness: the most oxygen your body can use during hard exercise. Estimated with the heart-rate ratio method (Uth et al., 2004): 15.3 × your predicted maximum heart rate ÷ your resting heart rate from this scan. Ranges are for your age and sex. Typical error is about ±5; only a treadmill test with breath analysis measures it properly.',
+  },
+  {
+    key: 'bodyFat', label: 'Body fat (estimate)', unit: '%', group: 'Body', digits: 1, needsProfile: true,
+    scale: (p) => (p?.sex === 'female' ? [10, 50] : [5, 40]),
+    bands: (p) => {
+      const [lo, hi, obese] = fatCuts(p);
+      return [
+        { to: lo, label: 'Low', tone: 'warn' },
+        { to: hi, label: 'Healthy', tone: 'good' },
+        { to: obese, label: 'Elevated', tone: 'warn' },
+        { to: Infinity, label: 'High', tone: 'bad' },
+      ];
+    },
+    about: 'Worked out from your BMI, age and sex with the Deurenberg formula, not read from the camera. Healthy ranges follow Gallagher et al. (2000) for your age and sex. It can be off by several points, especially for very muscular people; a body-composition scale or DEXA scan is more accurate.',
+  },
 ];
 
-export function bandFor(def, v) {
-  if (!Number.isFinite(v)) return { label: 'No reading', tone: 'none' };
-  return def.bands.find((b) => v < b.to) || def.bands[def.bands.length - 1];
+// Approximate cardio-fitness norms (Cooper Institute style): [low below, fair below, good below]
+function vo2Cuts(p) {
+  const age = p?.age || 40;
+  const male = [[29, 38, 42, 48], [39, 36, 40, 45], [49, 34, 38, 43], [59, 31, 35, 40], [Infinity, 28, 32, 37]];
+  const female = [[29, 32, 36, 41], [39, 30, 34, 39], [49, 28, 32, 37], [59, 25, 29, 34], [Infinity, 22, 26, 31]];
+  const row = (p?.sex === 'female' ? female : male).find((r) => age <= r[0]);
+  return row.slice(1);
+}
+
+// Healthy body-fat ranges by age and sex (Gallagher et al., 2000): [healthy from, overweight from, obese from]
+function fatCuts(p) {
+  const age = p?.age || 40;
+  const f = p?.sex === 'female';
+  if (age < 40) return f ? [21, 33, 39] : [8, 20, 25];
+  if (age < 60) return f ? [23, 34, 40] : [11, 22, 28];
+  return f ? [24, 36, 42] : [13, 25, 30];
+}
+
+export function profileComplete(p) {
+  return !!p && p.age >= 18 && p.age <= 100 && (p.sex === 'male' || p.sex === 'female')
+    && p.heightCm >= 120 && p.heightCm <= 230 && p.weightKg >= 30 && p.weightKg <= 250;
+}
+
+/** Profile-based estimates: BMI, body fat (Deurenberg 1991) and VO2 max (heart-rate ratio, Uth 2004). */
+export function derivedVitals(res, p) {
+  if (!profileComplete(p)) return { bmi: NaN, bodyFat: NaN, vo2max: NaN, hrMax: NaN };
+  const bmi = p.weightKg / (p.heightCm / 100) ** 2;
+  const bodyFat = 1.2 * bmi + 0.23 * p.age - 10.8 * (p.sex === 'male' ? 1 : 0) - 5.4;
+  const hrMax = 208 - 0.7 * p.age; // Tanaka et al., 2001
+  const hr = res.heartRate;
+  const vo2max = Number.isFinite(hr) && hr >= 40 && hr <= 120 && res.quality !== 'Low' ? 15.3 * (hrMax / hr) : NaN;
+  return { bmi, bodyFat: Math.max(3, bodyFat), vo2max, hrMax };
+}
+
+export function bmiBand(bmi) {
+  if (!Number.isFinite(bmi)) return '';
+  return bmi < 18.5 ? 'Underweight' : bmi < 25 ? 'Healthy' : bmi < 30 ? 'Overweight' : 'Obese';
+}
+
+export function bandsOf(def, p) { return typeof def.bands === 'function' ? def.bands(p) : def.bands; }
+export function scaleOf(def, p) { return typeof def.scale === 'function' ? def.scale(p) : def.scale; }
+
+export function bandFor(def, v, p) {
+  if (!Number.isFinite(v)) return { label: def.needsProfile && !profileComplete(p) ? 'Add profile' : 'No reading', tone: 'none' };
+  const bands = bandsOf(def, p);
+  return bands.find((b) => v < b.to) || bands[bands.length - 1];
 }
 
 /** 0-100 wellness score: share of vitals in a healthy band, weighted, with partial credit. */
 export function wellnessScore(res) {
-  const weights = { heartRate: 30, respRate: 20, hrv: 25, stress: 25 };
+  const p = res.profile;
+  const weights = { heartRate: 25, respRate: 15, hrv: 20, stress: 20, vo2max: 10, bodyFat: 10 };
   const credit = { good: 1, warn: 0.55, bad: 0.15 };
   let got = 0, max = 0;
-  for (const def of VITALS) {
-    const band = bandFor(def, res[def.key]);
-    if (band.tone === 'none') continue;
+  const bands = VITALS.map((d) => bandFor(d, res[d.key], p));
+  VITALS.forEach((def, i) => {
+    if (bands[i].tone === 'none') return;
     max += weights[def.key];
-    got += weights[def.key] * credit[band.tone];
-  }
+    got += weights[def.key] * credit[bands[i].tone];
+  });
   const score = max ? Math.round((got / max) * 100) : 0;
-  const inRange = VITALS.filter((d) => bandFor(d, res[d.key]).tone === 'good').length;
-  const measured = VITALS.filter((d) => bandFor(d, res[d.key]).tone !== 'none').length;
+  const inRange = bands.filter((b) => b.tone === 'good').length;
+  const measured = bands.filter((b) => b.tone !== 'none').length;
   const verdict = score >= 85 ? 'You are in great shape today' : score >= 70 ? 'You are doing well' : score >= 50 ? 'A few readings need attention' : 'Your body seems under strain right now';
   return { score, inRange, measured, verdict };
 }

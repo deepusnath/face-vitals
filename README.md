@@ -1,6 +1,6 @@
 # Face Vitals
 
-A 40-second face scan that estimates **heart rate, breathing rate, heart rate variability (HRV) and a stress index** from your phone or laptop camera. Everything runs in the browser: video never leaves the device.
+A 40-second face scan that estimates **heart rate, breathing rate, heart rate variability (HRV) and a stress index** from your phone or laptop camera, plus **VO₂ max and body fat** estimates once you add your age, sex, height and weight. Everything runs in the browser: video and profile never leave the device.
 
 **Live app:** https://deepusnath.github.io/face-vitals/
 
@@ -17,10 +17,13 @@ A 40-second face scan that estimates **heart rate, breathing rate, heart rate va
 4. **Heart rate** comes from the strongest spectral peak; its signal-to-noise ratio sets the reported signal quality.
 5. **HRV and stress.** Individual beats are detected, outliers removed, and the beat-to-beat intervals give **RMSSD** (HRV) and the **Baevsky stress index** (reported as its square root, as Kubios HRV does; about 7 to 12 is typical at rest).
 6. **Breathing rate** fuses four signals that rise and fall with each breath: beat timing (respiratory sinus arrhythmia), pulse strength, skin-tone baseline and tiny head movements.
-7. **Wellness score** (0 to 100) weights how many vitals sit in their healthy range.
+7. **Profile-based estimates** (optional age, sex, height, weight, stored on the device):
+   - **VO₂ max** by the heart-rate ratio method (Uth et al., 2004): `15.3 × HRmax / HRrest`, with HRmax = `208 − 0.7 × age` (Tanaka et al., 2001) and HRrest from the scan. Withheld when the pulse signal is low quality. Ranges follow approximate Cooper Institute norms by age and sex.
+   - **Body fat** by the Deurenberg formula (1991): `1.2 × BMI + 0.23 × age − 10.8 × sex − 5.4` (sex: male 1, female 0). Healthy ranges follow Gallagher et al. (2000) by age and sex. BMI is shown in the scan details.
+8. **Wellness score** (0 to 100) weights how many vitals sit in their healthy range.
 
 ### Deliberately not included
-Blood pressure, SpO₂, body fat and VO₂ max. Camera-only estimates of these need machine-learning models trained and validated against clinical devices. Showing guessed numbers would be misleading.
+Blood pressure and SpO₂. Camera-only estimates of these need medical-grade models trained and validated against clinical devices (for example licensed SDKs such as CarePlix, Shen.AI, NuraLogix or Binah.ai). Showing guessed numbers would be misleading.
 
 ## Accuracy tips
 Face a window or lamp, prop the phone up, stay still and don't talk. Low light, backlighting, movement, heavy makeup and auto-exposure changes all add noise. The report flags low-quality scans.

@@ -154,6 +154,28 @@ details.about p { font-size: 14px; color: var(--ink-2); line-height: 1.55; margi
 .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
 .actions .primary { grid-column: 1 / -1; padding: 17px; }
 
+/* ---------- profile ---------- */
+.profile-card { margin-top: 12px; width: 100%; text-align: left; background: var(--card); border: 1px dashed var(--line); border-radius: var(--radius); padding: 14px 18px; display: flex; align-items: center; gap: 12px; font-size: 15px; color: var(--ink-2); }
+.profile-card b { color: var(--ink); font-weight: 600; }
+.profile-card .chev { margin-left: auto; color: var(--ink-3); }
+.profile-card.set { border-style: solid; }
+.measure-grid small { font-weight: 500; color: var(--ink-3); font-size: 12px; margin-left: 2px; }
+.m-ico.run { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e2553a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='15' cy='4.5' r='1.8'/%3E%3Cpath d='M9 20l3-6 3 2v5M6 11l3-3h5l2 4 3 1'/%3E%3C/svg%3E"); }
+.m-ico.body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a5cc2' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='5' r='2'/%3E%3Cpath d='M8 21v-6l-2-1 1-5h10l1 5-2 1v6'/%3E%3C/svg%3E"); }
+.pform { display: grid; gap: 14px; }
+.seg { border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.seg legend { font-weight: 600; font-size: 14px; color: var(--ink-2); margin-bottom: 8px; }
+.seg input { position: absolute; opacity: 0; }
+.seg span { display: block; text-align: center; padding: 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); font-weight: 600; cursor: pointer; }
+.seg input:checked + span { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.seg input:focus-visible + span { outline: 2px solid var(--coral); outline-offset: 2px; }
+.field { display: flex; align-items: center; gap: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 6px 16px; }
+.field span { font-weight: 600; width: 64px; color: var(--ink-2); }
+.field input { flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; font-size: 20px; font-weight: 600; padding: 10px 0; color: var(--ink); outline: none; }
+.field em { font-style: normal; color: var(--ink-3); }
+.field:focus-within { border-color: var(--ink); }
+.perr { color: var(--bad); font-size: 14px; margin: 0; }
+
 /* ---------- history ---------- */
 .h-item { display: flex; align-items: center; gap: 14px; padding: 14px 16px; background: var(--card); border: 1px solid var(--line); border-radius: 18px; margin-top: 10px; cursor: pointer; width: 100%; text-align: left; }
 .h-score { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; font-weight: 700; font-size: 18px; flex: none; }

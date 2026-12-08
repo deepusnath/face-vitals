@@ -1,5 +1,5 @@
 // Report and history rendering.
-import { VITALS, bandFor, wellnessScore } from './vitals.js';
+import { VITALS, bandFor, wellnessScore, bandsOf, scaleOf, profileComplete, bmiBand } from './vitals.js';
 
 const TONE_COLOR = { good: '#2e8a57', warn: '#b97a12', bad: '#c83c33', none: '#a5aca8' };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -19,17 +19,18 @@ function fmtVal(def, v) {
   return Number.isFinite(v) ? v.toFixed(def.digits) : '--';
 }
 
-function scaleBar(def, v) {
-  const [lo, hi] = def.scale;
+function scaleBar(def, v, p) {
+  const [lo, hi] = scaleOf(def, p).map(Math.round);
+  const bands = bandsOf(def, p);
   let prev = lo;
-  const segs = def.bands.map((b) => {
+  const segs = bands.map((b) => {
     const to = Math.min(hi, b.to);
     const w = Math.max(0, ((to - prev) / (hi - lo)) * 100);
     prev = to;
     return `<i class="${b.tone}" style="width:${w}%"></i>`;
   }).join('');
   const pos = Number.isFinite(v) ? Math.min(100, Math.max(0, ((v - lo) / (hi - lo)) * 100)) : null;
-  const ticks = def.bands.slice(0, -1).map((b) => b.to);
+  const ticks = bands.slice(0, -1).map((b) => b.to).filter((t) => t > lo && t < hi);
   return `
     <div class="scale">${segs}</div>
     ${pos !== null ? `<div class="marker"><b style="left:${pos}%"></b></div>` : ''}
@@ -40,7 +41,9 @@ export function renderReport(res, el) {
   const s = wellnessScore(res);
   const tone = scoreTone(s.score);
   const C = 2 * Math.PI * 84;
-  const bands = VITALS.map((d) => bandFor(d, res[d.key]));
+  const p = res.profile;
+  const hasProfile = profileComplete(p);
+  const bands = VITALS.map((d) => bandFor(d, res[d.key], p));
   const lowQ = res.quality === 'Low';
 
   el.innerHTML = `
@@ -59,9 +62,15 @@ export function renderReport(res, el) {
 
     <section class="card">
       <div class="card-head"><div class="card-title">Vitals overview</div><span class="r-date">${Math.round(res.duration)} s scan</span></div>
-      <div class="inrange">${s.inRange}<span>/${VITALS.length} vitals in range</span></div>
-      <div class="segs">${[...bands].sort((a, b) => ['good', 'warn', 'bad', 'none'].indexOf(a.tone) - ['good', 'warn', 'bad', 'none'].indexOf(b.tone)).map((b) => `<i class="${b.tone}"></i>`).join('')}</div>
+      <div class="inrange">${s.inRange}<span>/${s.measured} vitals in range</span></div>
+      <div class="segs">${[...bands].filter((b) => b.tone !== 'none').sort((a, b) => ['good', 'warn', 'bad', 'none'].indexOf(a.tone) - ['good', 'warn', 'bad', 'none'].indexOf(b.tone)).map((b) => `<i class="${b.tone}"></i>`).join('')}</div>
     </section>
+
+    ${!hasProfile ? `<section class="card note profile-cta">
+      <div class="card-title">Add your details to see VO₂ max and body fat</div>
+      <p>Age, sex, height and weight turn this scan into a cardio-fitness and body-fat estimate, with ranges for your age. Saved on this device only.</p>
+      <button class="primary" data-act="profile" style="margin-top:12px">Add my details</button>
+    </section>` : ''}
 
     <section class="card">
       ${VITALS.map((d, i) => `
@@ -70,7 +79,9 @@ export function renderReport(res, el) {
             <div><div class="v-label">${d.label}</div><div class="v-value">${fmtVal(d, res[d.key])}<small>${d.unit}</small></div></div>
             <span class="tag ${bands[i].tone}">${bands[i].label}</span>
           </div>
-          ${scaleBar(d, res[d.key])}
+          ${d.needsProfile && !hasProfile
+            ? `<button class="ghost small" data-act="profile" style="margin-top:10px">Add age, height &amp; weight</button>`
+            : scaleBar(d, res[d.key], p)}
           <details class="about"><summary>What this means</summary><p>${esc(d.about)}</p></details>
         </div>`).join('')}
     </section>
@@ -91,6 +102,8 @@ export function renderReport(res, el) {
       <div class="card-title">Scan details</div>
       <dl class="kv">
         <dt>Beats analysed</dt><dd>${res.beats}</dd>
+        ${hasProfile ? `<dt>BMI</dt><dd>${res.bmi.toFixed(1)} · ${bmiBand(res.bmi)}</dd>
+        <dt>Predicted max heart rate</dt><dd>${Math.round(res.hrMax)} bpm</dd>` : ''}
         <dt>SDNN (overall variability)</dt><dd>${Number.isFinite(res.sdnn) ? res.sdnn.toFixed(0) + ' ms' : '--'}</dd>
         <dt>Signal-to-noise</dt><dd>${res.snr.toFixed(1)} dB</dd>
         <dt>Breathing confidence</dt><dd>${Math.round(res.respConfidence * 100)}%</dd>
@@ -102,7 +115,8 @@ export function renderReport(res, el) {
 
     <section class="card note">
       <div class="card-title">Not measured here</div>
-      <p>Blood pressure, blood oxygen (SpO₂), body fat and VO₂ max are left out on purpose. Camera-only estimates of those need models trained and checked against clinical devices; showing a guessed number would be misleading. Use a cuff monitor or pulse oximeter for those.</p>
+      <p>Blood pressure and blood oxygen (SpO₂) are left out on purpose. Camera-only estimates of those need medical-grade models trained and checked against clinical devices; showing a guessed number would be misleading. Use a cuff monitor or pulse oximeter for those.</p>
+      <p>VO₂ max and body fat are formula estimates from your resting heart rate and profile, not camera measurements.</p>
     </section>
 
     <section class="card disclaimer">
@@ -126,8 +140,8 @@ export function renderReport(res, el) {
 
 export function summaryText(res) {
   const s = wellnessScore(res);
-  const lines = VITALS.map((d) => `${d.label}: ${fmtVal(d, res[d.key])} ${d.unit} (${bandFor(d, res[d.key]).label})`.replace(' ()', ''));
-  return `Face Vitals scan, ${fmtDate(res.takenAt)}\nWellness score ${s.score}/100, ${s.inRange}/${VITALS.length} vitals in range\n${lines.join('\n')}\nSignal quality: ${res.quality}\n(Wellness estimate, not a medical reading)`;
+  const lines = VITALS.filter((d) => Number.isFinite(res[d.key])).map((d) => `${d.label}: ${fmtVal(d, res[d.key])} ${d.unit} (${bandFor(d, res[d.key], res.profile).label})`.replace(' ()', ''));
+  return `Face Vitals scan, ${fmtDate(res.takenAt)}\nWellness score ${s.score}/100, ${s.inRange}/${s.measured} vitals in range\n${lines.join('\n')}\nSignal quality: ${res.quality}\n(Wellness estimate, not a medical reading)`;
 }
 
 export function drawLine(canvas, data, { color, fill, dots, axis } = {}) {
@@ -179,7 +193,7 @@ export function renderHistory(list, el, onOpen) {
       return `<button class="h-item" data-i="${i}">
         <span class="h-score tag ${t}">${s.score}</span>
         <span class="h-main"><div class="h-date">${fmtDate(r.takenAt)}</div>
-        <div class="h-sub">${Number.isFinite(r.heartRate) ? Math.round(r.heartRate) + ' bpm' : '--'} · ${s.inRange}/${VITALS.length} in range · ${r.quality} signal</div></span>
+        <div class="h-sub">${Number.isFinite(r.heartRate) ? Math.round(r.heartRate) + ' bpm' : '--'} · ${s.inRange}/${s.measured} in range · ${r.quality} signal</div></span>
         <span class="chev">›</span></button>`;
     }).join('')}`;
   el.querySelectorAll('.h-item').forEach((b) => b.addEventListener('click', () => onOpen(+b.dataset.i)));

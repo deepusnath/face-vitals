@@ -1,5 +1,5 @@
 import { Scanner, loadModel } from './scanner.js';
-import { analyze, liveHeartRate } from './vitals.js';
+import { analyze, liveHeartRate, derivedVitals, profileComplete } from './vitals.js';
 import { renderReport, renderHistory, summaryText, drawLine, fmtDate, scoreTone } from './report.js';
 import { wellnessScore } from './vitals.js';
 
@@ -10,6 +10,23 @@ const $ = (id) => document.getElementById(id);
 // ---------- storage (per device, best effort) ----------
 function loadHistory() {
   try { return JSON.parse(localStorage.getItem(STORE) || '[]'); } catch { return []; }
+}
+const PROFILE = 'facevitals.profile.v1';
+function loadProfile() {
+  try { return JSON.parse(localStorage.getItem(PROFILE) || 'null'); } catch { return null; }
+}
+function storeProfile(p) {
+  try { p ? localStorage.setItem(PROFILE, JSON.stringify(p)) : localStorage.removeItem(PROFILE); } catch { /* ignore */ }
+}
+/** Attach the profile and the estimates that depend on it (VO2 max, body fat, BMI). */
+function withProfile(res, p) {
+  return { ...res, profile: profileComplete(p) ? { ...p } : null, ...derivedVitals(res, p) };
+}
+function replaceInHistory(res) {
+  try {
+    const list = loadHistory().map((r) => (r.takenAt === res.takenAt ? res : r));
+    localStorage.setItem(STORE, JSON.stringify(list));
+  } catch { /* ignore */ }
 }
 function saveResult(res) {
   try {
@@ -28,6 +45,7 @@ function show(id, push = true) {
   if (push) history.pushState({ id }, '', id === 'home' ? location.pathname : `#${id}`);
   window.scrollTo(0, 0);
   if (id === 'home') renderHome();
+  if (id === 'profile') fillProfileForm();
   if (id === 'history') renderHistory(loadHistory(), $('historyBody'), (i) => { currentReport = loadHistory()[i]; openReport(); });
 }
 window.addEventListener('popstate', (e) => {
@@ -40,6 +58,7 @@ document.addEventListener('click', (e) => {
   const act = e.target.closest('[data-act]')?.dataset.act;
   if (act === 'again') startScan();
   if (act === 'pdf') window.print();
+  if (act === 'profile') { profileReturn = current; show('profile'); }
 });
 
 let toastTimer;
@@ -53,6 +72,13 @@ function toast(msg, ms = 4200) {
 
 // ---------- home ----------
 function renderHome() {
+  const prof = loadProfile();
+  const pc = $('profileCard');
+  pc.classList.toggle('set', profileComplete(prof));
+  pc.innerHTML = profileComplete(prof)
+    ? `<span><b>Your details</b><br/>${prof.age} yrs · ${prof.sex === 'male' ? 'Male' : 'Female'} · ${prof.heightCm} cm · ${prof.weightKg} kg</span><span class="chev">Edit ›</span>`
+    : `<span><b>Add your details</b><br/>Unlocks VO₂ max and body fat estimates</span><span class="chev">›</span>`;
+  pc.onclick = () => { profileReturn = 'home'; };
   const last = loadHistory()[0];
   const box = $('lastScan');
   if (!last) { box.hidden = true; return; }
@@ -61,7 +87,7 @@ function renderHome() {
   box.hidden = false;
   box.innerHTML = `<span class="h-score tag ${tone}" style="width:54px;height:54px;border-radius:16px;font-size:20px;display:grid;place-items:center">${s.score}</span>
     <div><div class="l-title">Last scan: ${Number.isFinite(last.heartRate) ? Math.round(last.heartRate) + ' bpm' : 'no reading'}</div>
-    <div class="l-sub">${fmtDate(last.takenAt)} · ${s.inRange}/4 in range</div></div><span class="chev">›</span>`;
+    <div class="l-sub">${fmtDate(last.takenAt)} · ${s.inRange}/${s.measured} in range</div></div><span class="chev">›</span>`;
   box.onclick = () => { currentReport = last; openReport(); };
 }
 
@@ -237,7 +263,7 @@ function finishScan() {
   setStatus('Analysing…');
   setTimeout(() => {
     try {
-      const res = analyze(samples);
+      const res = withProfile(analyze(samples), loadProfile());
       saveResult(res);
       currentReport = res;
       stopScan();
@@ -249,6 +275,37 @@ function finishScan() {
     }
   }, 50);
 }
+
+// ---------- profile ----------
+let profileReturn = 'home';
+function fillProfileForm() {
+  const f = $('profileForm');
+  const p = loadProfile() || {};
+  f.age.value = p.age ?? ''; f.heightCm.value = p.heightCm ?? ''; f.weightKg.value = p.weightKg ?? '';
+  for (const r of f.sex) r.checked = r.value === p.sex;
+  $('profileErr').hidden = true;
+}
+$('profileForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const f = e.target;
+  const p = { sex: f.sex.value, age: Math.round(+f.age.value), heightCm: +f.heightCm.value, weightKg: +f.weightKg.value };
+  if (!profileComplete(p)) {
+    const err = $('profileErr');
+    err.textContent = !p.sex ? 'Please choose your sex.' : 'Please check the numbers: age 18 to 100, height 120 to 230 cm, weight 30 to 250 kg.';
+    err.hidden = false;
+    return;
+  }
+  storeProfile(p);
+  // Bring the open report up to date with the new details.
+  if (currentReport && (profileReturn === 'report' || !currentReport.profile)) {
+    currentReport = withProfile(currentReport, p);
+    replaceInHistory(currentReport);
+  }
+  toast('Details saved');
+  if (profileReturn === 'report' && currentReport) openReport(); else show('home');
+});
+$('profileBack').addEventListener('click', () => (profileReturn === 'report' && currentReport ? openReport() : show('home')));
+$('profileClear').addEventListener('click', () => { storeProfile(null); fillProfileForm(); toast('Details cleared'); });
 
 // ---------- boot ----------
 $('startBtn').addEventListener('click', startScan);

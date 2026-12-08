@@ -1,5 +1,5 @@
 // Synthetic-signal tests: run with `node tests/dsp.test.mjs`
-import { analyze } from '../js/vitals.js';
+import { analyze, derivedVitals, bandFor, VITALS, wellnessScore } from '../js/vitals.js';
 
 function rng(seed) {
   let s = seed >>> 0;
@@ -63,5 +63,23 @@ const fr = analyze(flat);
 const flatOk = fr.quality === 'Low';
 if (!flatOk) fail++;
 console.log(`${flatOk ? 'PASS' : 'FAIL'}  noise-only recording flagged as ${fr.quality} quality (SNR ${fr.snr.toFixed(1)} dB)`);
+
+// Profile-based estimates against hand-worked values.
+const prof = { sex: 'male', age: 44, heightCm: 172, weightKg: 74 };
+const d = derivedVitals({ heartRate: 72, quality: 'High' }, prof);
+const expVo2 = 15.3 * (208 - 0.7 * 44) / 72;              // 37.66
+const expFat = 1.2 * (74 / 1.72 ** 2) + 0.23 * 44 - 10.8 - 5.4; // 23.9
+const dOk = Math.abs(d.vo2max - expVo2) < 1e-9 && Math.abs(d.bodyFat - expFat) < 1e-9 && Math.abs(d.bmi - 25.01) < 0.01;
+if (!dOk) fail++;
+console.log(`${dOk ? 'PASS' : 'FAIL'}  VO2max ${d.vo2max.toFixed(1)}, body fat ${d.bodyFat.toFixed(1)}%, BMI ${d.bmi.toFixed(1)} for 44 y male, 172 cm, 74 kg, HR 72`);
+const vDef = VITALS.find((v) => v.key === 'vo2max'), fDef = VITALS.find((v) => v.key === 'bodyFat');
+const bandsOk = bandFor(vDef, d.vo2max, prof).label === 'Fair' && bandFor(fDef, d.bodyFat, prof).label === 'Elevated'
+  && bandFor(fDef, 30, { ...prof, sex: 'female' }).label === 'Healthy' && bandFor(vDef, NaN, null).label === 'Add profile';
+if (!bandsOk) fail++;
+console.log(`${bandsOk ? 'PASS' : 'FAIL'}  age/sex ranges: VO2 ${bandFor(vDef, d.vo2max, prof).label}, fat ${bandFor(fDef, d.bodyFat, prof).label}, female 30% ${bandFor(fDef, 30, { ...prof, sex: 'female' }).label}`);
+const noP = derivedVitals({ heartRate: 72, quality: 'Low' }, prof);
+const lowOk = Number.isNaN(noP.vo2max) && Number.isFinite(noP.bodyFat);
+if (!lowOk) fail++;
+console.log(`${lowOk ? 'PASS' : 'FAIL'}  VO2 max withheld when the pulse signal is low quality`);
 
 process.exit(fail ? 1 : 0);
