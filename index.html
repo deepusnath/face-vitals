@@ -80,6 +80,7 @@
       <path id="ringFill" class="ring-fill" pathLength="100" stroke-dasharray="0 100" />
     </svg>
 
+    <div id="pct" class="pct" hidden>0%</div>
     <div class="scan-top">
       <button id="cancelBtn" class="round" aria-label="Cancel scan">
         <svg viewBox="0 0 24 24" width="22" height="22"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
@@ -88,11 +89,11 @@
     </div>
 
     <div class="scan-bottom">
+      <div class="timer" aria-live="off"><span id="timer">40</span><small>seconds left</small></div>
       <div class="live">
         <div class="live-bpm"><span id="liveBpm">--</span><small>bpm</small></div>
         <canvas id="liveWave" class="live-wave"></canvas>
       </div>
-      <div class="timer"><span id="timer">40</span>s left</div>
       <div class="checks">
         <span id="chkFace" class="chk">Face</span>
         <span id="chkLight" class="chk">Light</span>

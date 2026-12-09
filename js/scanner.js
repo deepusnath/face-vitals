@@ -8,6 +8,8 @@ const ROIS = {
   rightCheek: [346, 347, 348, 329, 266, 425, 411, 376, 352, 345],
 };
 
+const TESSELATION = FaceLandmarker.FACE_LANDMARKS_TESSELATION || [];
+
 let landmarkerPromise = null;
 
 export function loadModel() {
@@ -160,11 +162,11 @@ export class Scanner {
       info.y = sy / lm.length;
       info.pixels = n;
     }
-    this.drawOverlay(hulls.map((h) => h.map(([x, y]) => [x / W, y / H])), vw, vh);
+    this.drawOverlay(hulls.map((h) => h.map(([x, y]) => [x / W, y / H])), vw, vh, lm);
     this.onFrame?.(info);
   }
 
-  drawOverlay(hulls, vw, vh) {
+  drawOverlay(hulls, vw, vh, lm) {
     const c = this.overlay;
     const dpr = window.devicePixelRatio || 1;
     const cw = c.clientWidth, ch = c.clientHeight;
@@ -172,22 +174,45 @@ export class Scanner {
     const g = c.getContext('2d');
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, cw, ch);
-    if (!hulls) return;
+    if (!hulls) { this.meshAlpha = 0; return; }
     const scale = Math.max(cw / vw, ch / vh);
     const ox = (cw - vw * scale) / 2, oy = (ch - vh * scale) / 2;
-    g.fillStyle = 'rgba(255, 122, 89, 0.16)';
-    g.strokeStyle = 'rgba(255, 170, 140, 0.55)';
-    g.lineWidth = 1;
+    const X = (x) => cw - (ox + x * vw * scale); // mirrored to match the selfie view
+    const Y = (y) => oy + y * vh * scale;
+    // fade the mesh in when a face is found
+    this.meshAlpha = Math.min(1, (this.meshAlpha || 0) + 0.08);
+    const a = this.meshAlpha;
+    const scanning = this.scanning;
+
+    // faint tint on the skin regions being sampled
+    g.fillStyle = `rgba(255, 122, 89, ${0.12 * a})`;
     for (const h of hulls) {
       g.beginPath();
-      h.forEach(([x, y], i) => {
-        const px = cw - (ox + x * vw * scale); // mirrored to match the selfie view
-        const py = oy + y * vh * scale;
-        i ? g.lineTo(px, py) : g.moveTo(px, py);
-      });
+      h.forEach(([x, y], i) => (i ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y))));
       g.closePath();
       g.fill();
-      g.stroke();
     }
+    if (!lm) return;
+
+    // connected-dot face mesh
+    const px = new Float32Array(lm.length), py = new Float32Array(lm.length);
+    for (let i = 0; i < lm.length; i++) { px[i] = X(lm[i].x); py[i] = Y(lm[i].y); }
+    g.beginPath();
+    for (const { start, end } of TESSELATION) {
+      if (start >= lm.length || end >= lm.length) continue;
+      g.moveTo(px[start], py[start]);
+      g.lineTo(px[end], py[end]);
+    }
+    g.lineWidth = 0.7;
+    g.strokeStyle = `rgba(255, 255, 255, ${(scanning ? 0.42 : 0.3) * a})`;
+    g.stroke();
+    g.beginPath();
+    const r = Math.max(1, Math.min(1.8, (cw / 390) * 1.2));
+    for (let i = 0; i < Math.min(lm.length, 468); i++) {
+      g.moveTo(px[i] + r, py[i]);
+      g.arc(px[i], py[i], r, 0, Math.PI * 2);
+    }
+    g.fillStyle = `rgba(255, 255, 255, ${(scanning ? 0.85 : 0.65) * a})`;
+    g.fill();
   }
 }

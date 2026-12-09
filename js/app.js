@@ -112,9 +112,12 @@ let st = null; // scan state
 
 function layoutGuide() {
   const w = innerWidth, h = innerHeight;
-  const rx = Math.min(w * 0.36, h * 0.2);
-  const ry = rx * 1.32;
-  const cy = h * 0.42;
+  // Fit the oval between the status pill and the bottom panel so nothing overlaps.
+  const top = 76;
+  const bottom = Math.min(h - 40, document.querySelector('.scan-bottom').getBoundingClientRect().top - 18);
+  const ry = Math.max(90, Math.min((bottom - top) / 2 - 9, h * 0.32));
+  const rx = Math.min(w * 0.36, ry / 1.32);
+  const cy = top + 9 + ry + Math.max(0, (bottom - top - 2 * (ry + 9)) / 2);
   const guide = document.querySelector('.guide');
   guide.setAttribute('viewBox', `0 0 ${w} ${h}`);
   for (const r of guide.querySelectorAll('rect')) { r.setAttribute('width', w); r.setAttribute('height', h); }
@@ -127,6 +130,8 @@ function layoutGuide() {
   const d = `M ${cx} ${cy - RY} A ${R} ${RY} 0 1 1 ${cx} ${cy + RY} A ${R} ${RY} 0 1 1 ${cx} ${cy - RY}`;
   for (const id of ['ringTrack', 'ringFill']) $(id).setAttribute('d', d);
   // ideal face width as a share of the visible width, and where the oval centre sits
+  st && (st.ringTop = { x: w / 2, y: cy - RY });
+  const pct = $('pct'); pct.style.left = `${w / 2}px`; pct.style.top = `${cy - RY}px`;
   return { targetSize: (2 * rx * 0.82) / w, targetCy: (cy - h / 2) / h };
 }
 addEventListener('resize', () => { if (current === 'scan') st && (st.geo = layoutGuide()); });
@@ -138,7 +143,12 @@ function setStatus(msg, warn = false) {
 }
 function setChk(id, ok) { $(id).classList.toggle('ok', !!ok); }
 function setProgress(p) {
-  $('ringFill').setAttribute('stroke-dasharray', `${Math.max(0, Math.min(100, p * 100))} 100`);
+  const v = Math.max(0, Math.min(100, p * 100));
+  $('ringFill').setAttribute('stroke-dasharray', `${v} 100`);
+  $('ringFill').style.opacity = v > 0 ? 1 : 0;
+  const pct = $('pct');
+  pct.hidden = v <= 0;
+  pct.textContent = `${Math.floor(v)}%`;
 }
 
 async function startScan() {
@@ -217,7 +227,7 @@ function onFrame(info) {
       st.okSince ??= info.t;
       setStatus('Hold still, starting…');
       if (info.t - st.okSince > 1.0) {
-        st.phase = 'scan'; st.start = info.t; st.samples = [];
+        st.phase = 'scan'; st.start = info.t; st.samples = []; scanner && (scanner.scanning = true);
       }
     } else {
       st.okSince = null;
@@ -231,7 +241,7 @@ function onFrame(info) {
   if (!faceOk) {
     st.lostSince ??= info.t;
     if (info.t - st.lostSince > 1.2) {
-      st.phase = 'align'; st.okSince = null; st.lostSince = null;
+      st.phase = 'align'; st.okSince = null; st.lostSince = null; scanner && (scanner.scanning = false);
       setProgress(0); $('liveBpm').textContent = '--'; $('timer').textContent = DURATION;
       toast('Lost your face for a moment, so the scan restarted.');
     }
