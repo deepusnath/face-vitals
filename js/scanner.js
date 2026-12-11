@@ -12,6 +12,26 @@ const TESSELATION = FaceLandmarker.FACE_LANDMARKS_TESSELATION || [];
 
 let landmarkerPromise = null;
 
+/** Open the front camera, falling back to looser settings when a device rejects the preferred ones. */
+export async function openCamera() {
+  const attempts = [
+    { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } },
+    { facingMode: 'user' },
+    true,
+  ];
+  let last;
+  for (const video of attempts) {
+    try {
+      return await navigator.mediaDevices.getUserMedia({ audio: false, video });
+    } catch (e) {
+      last = e;
+      // permission and security refusals won't change with other settings
+      if (e?.name === 'NotAllowedError' || e?.name === 'SecurityError') break;
+    }
+  }
+  throw last;
+}
+
 export function loadModel() {
   if (!landmarkerPromise) {
     landmarkerPromise = (async () => {
@@ -64,14 +84,24 @@ export class Scanner {
     this.onFrame = null; // (frameInfo) => void
   }
 
-  async start() {
+  /** Attach an already-open camera stream (or open one) and start tracking. */
+  async start(stream) {
     this.landmarker = await loadModel();
-    this.stream = await navigator.mediaDevices.getUserMedia({
-      audio: false,
-      video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } },
-    });
-    this.video.srcObject = this.stream;
-    await this.video.play();
+    this.stream = stream || await openCamera();
+    const v = this.video;
+    v.muted = true;
+    v.setAttribute('playsinline', '');
+    v.setAttribute('muted', '');
+    v.srcObject = this.stream;
+    if (v.readyState < 1) await new Promise((res) => { v.onloadedmetadata = res; setTimeout(res, 3000); });
+    try {
+      await v.play();
+    } catch (e) {
+      const err = new Error('The browser would not start the video preview.');
+      err.name = 'PlayError';
+      err.cause = e;
+      throw err;
+    }
     this.running = true;
     this.lastTs = -1;
     this.tick();

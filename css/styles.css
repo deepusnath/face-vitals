@@ -213,3 +213,20 @@ details.about p { font-size: 14px; color: var(--ink-2); line-height: 1.55; margi
   .scan-top { justify-content: center; }
   .scan-top .round { position: absolute; left: 0; }
 }
+
+/* ---------- camera help ---------- */
+.inapp-note { background: var(--warn-bg); color: #6b4a0c; border-radius: 14px; padding: 12px 14px; font-size: 14px; line-height: 1.5; margin: 0 0 14px; }
+.sheet-wrap { position: fixed; inset: 0; z-index: 60; background: rgba(12,16,14,.55); display: flex; align-items: flex-end; justify-content: center; padding: 12px; }
+.sheet { background: var(--card); color: var(--ink); width: 100%; max-width: 520px; border-radius: 24px; padding: 22px 20px calc(18px + env(safe-area-inset-bottom)); max-height: 92dvh; overflow: auto; box-shadow: 0 20px 60px rgba(0,0,0,.3); }
+@media (min-width: 720px) { .sheet-wrap { align-items: center; } }
+.sheet-ico { width: 48px; height: 48px; border-radius: 14px; background: var(--bad-bg); color: var(--bad); display: grid; place-items: center; }
+.sheet-title { font-family: var(--serif); font-weight: 400; font-size: 28px; line-height: 1.1; margin: 14px 0 6px; text-transform: none; letter-spacing: -0.01em; color: var(--ink); }
+.sheet-why { color: var(--ink-2); font-size: 15px; line-height: 1.5; margin: 0 0 12px; }
+.sheet-steps { margin: 0; padding: 0; list-style: none; counter-reset: s; display: grid; gap: 8px; }
+.sheet-steps li { counter-increment: s; position: relative; padding: 10px 12px 10px 44px; background: var(--paper); border-radius: 12px; font-size: 15px; line-height: 1.45; }
+.sheet-steps li::before { content: counter(s); position: absolute; left: 12px; top: 10px; width: 22px; height: 22px; border-radius: 50%; background: var(--ink); color: var(--paper); font-size: 12px; font-weight: 700; display: grid; place-items: center; }
+.sheet-steps b { font-weight: 600; }
+.sheet-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
+.sheet-actions .primary { grid-column: 1 / -1; padding: 15px; }
+.sheet-actions a.ghost { text-align: center; text-decoration: none; display: grid; place-items: center; }
+.sheet-code { font-size: 12px; color: var(--ink-3); margin: 12px 0 0; font-family: ui-monospace, monospace; word-break: break-word; }

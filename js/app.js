@@ -1,4 +1,5 @@
-import { Scanner, loadModel } from './scanner.js';
+import { Scanner, loadModel, openCamera } from './scanner.js';
+import { showCameraHelp, inAppBrowser, hideCameraHelp } from './camhelp.js';
 import { analyze, liveHeartRate, derivedVitals, profileComplete } from './vitals.js';
 import { renderReport, renderHistory, summaryText, drawLine, fmtDate, scoreTone } from './report.js';
 import { wellnessScore } from './vitals.js';
@@ -152,22 +153,37 @@ function setProgress(p) {
 }
 
 async function startScan() {
-  if (!navigator.mediaDevices?.getUserMedia) {
-    toast('Camera access needs a secure (https) page and a modern browser.');
+  hideCameraHelp();
+  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+    showCameraHelp({ name: 'Unsupported' }, startScan);
     return;
   }
   const btn = $('startBtn');
-  btn.disabled = true;
-  $('startLabel').textContent = 'Preparing scanner…';
+  const setBtn = (busy, label) => { btn.disabled = busy; $('startLabel').textContent = label; };
+
+  // Ask for the camera straight away, while the tap still counts as a user action.
+  setBtn(true, 'Opening camera…');
+  let stream;
+  try {
+    stream = await openCamera();
+  } catch (e) {
+    console.error(e);
+    setBtn(false, 'Start face scan');
+    showCameraHelp(e, startScan);
+    return;
+  }
+
+  setBtn(true, 'Preparing scanner…');
   try {
     await loadModel();
   } catch (e) {
     console.error(e);
-    toast('The face tracker could not load. Check your connection and try again.');
-    btn.disabled = false; $('startLabel').textContent = 'Start face scan';
+    stream.getTracks().forEach((t) => t.stop());
+    setBtn(false, 'Start face scan');
+    showCameraHelp({ name: 'ModelError', message: String(e?.message || e) }, startScan);
     return;
   }
-  btn.disabled = false; $('startLabel').textContent = 'Start face scan';
+  setBtn(false, 'Start face scan');
 
   show('scan');
   st = { phase: 'align', okSince: null, samples: [], start: 0, lostSince: null, lastLive: 0, geo: layoutGuide() };
@@ -178,15 +194,13 @@ async function startScan() {
   scanner = new Scanner($('video'), $('overlay'));
   scanner.onFrame = onFrame;
   try {
-    await scanner.start();
+    await scanner.start(stream);
     setStatus('Place your face in the oval');
     try { wakeLock = await navigator.wakeLock?.request('screen'); } catch { /* optional */ }
   } catch (e) {
     console.error(e);
     show('home');
-    toast(e?.name === 'NotAllowedError'
-      ? 'Camera permission was blocked. Allow camera access for this site in your browser settings, then try again.'
-      : e?.name === 'NotFoundError' ? 'No camera was found on this device.' : 'The camera could not be started.');
+    showCameraHelp(e, startScan);
   }
 }
 
@@ -321,5 +335,6 @@ $('profileClear').addEventListener('click', () => { storeProfile(null); fillProf
 $('startBtn').addEventListener('click', startScan);
 history.replaceState({ id: 'home' }, '', location.pathname);
 renderHome();
+if (inAppBrowser()) $('inAppNote').hidden = false;
 // Warm up the face tracker in the background so the scan starts quickly.
 (window.requestIdleCallback || ((f) => setTimeout(f, 1500)))(() => loadModel().catch(() => {}));

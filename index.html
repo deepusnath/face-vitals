@@ -25,6 +25,9 @@
       <p class="eyebrow">40-second camera check</p>
       <h1>Your vitals, read<br /><em>from your face.</em></h1>
       <p class="lede">Each heartbeat changes your skin colour very slightly. The camera picks that up and turns it into heart rate, breathing, heart rate variability and a stress index.</p>
+      <div id="inAppNote" class="inapp-note" hidden>
+        <strong>Open this page in Safari or Chrome.</strong> You seem to be inside another app's browser, which usually blocks the camera. Use the ⋯ or share menu and choose "Open in browser".
+      </div>
       <button id="startBtn" class="primary big">
         <span class="pulse-dot" aria-hidden="true"></span>
         <span id="startLabel">Start face scan</span>
@@ -152,6 +155,24 @@
       <button class="ghost" type="button" id="profileClear" style="width:100%;margin-top:10px">Clear details</button>
     </form>
   </main>
+
+  <div id="camHelp" class="sheet-wrap" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="camHelpTitle">
+      <div class="sheet-ico" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h3l2-3h8l2 3h3v12H3z"/><circle cx="12" cy="13" r="4"/><path d="M3 3l18 18"/></svg>
+      </div>
+      <h2 id="camHelpTitle" class="sheet-title"></h2>
+      <p id="camHelpWhy" class="sheet-why"></p>
+      <ol id="camHelpSteps" class="sheet-steps"></ol>
+      <div class="sheet-actions">
+        <button id="camRetry" class="primary">Try again</button>
+        <a id="camOpenChrome" class="ghost" hidden>Open in Chrome</a>
+        <button id="camCopy" class="ghost">Copy link</button>
+        <button id="camClose" class="ghost">Close</button>
+      </div>
+      <p id="camHelpCode" class="sheet-code"></p>
+    </div>
+  </div>
 
   <div id="toast" class="toast" role="alert" hidden></div>
 
